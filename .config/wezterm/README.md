@@ -1,9 +1,10 @@
 # wezterm config
 
-Personal [WezTerm](https://wezterm.org) config for macOS. Entry point is `~/.wezterm.lua` (outside this repo, symlinked/pointed at `init.lua` here — see Setup).
+Personal [WezTerm](https://wezterm.org) config for macOS. Entry point is `wezterm.lua` in this directory, a one-line shim that does `return require("init")`.
 
 ## Structure
 
+- `wezterm.lua` — entry point WezTerm itself looks for; just requires `init.lua`.
 - `init.lua` — wires everything below into one `config_builder()` config.
 - `keybindings.lua` — every keybinding's key/mods, in one place, by name.
 - `mappings.lua` — turns `keybindings.lua` entries into actual `config.keys` actions.
@@ -55,7 +56,7 @@ All `Cmd`/`Ctrl`/`Alt` below is WezTerm's `SUPER`/`CTRL`/`ALT` — on macOS that
 ## Setup on a new machine
 
 1. `git clone` this repo to `~/.config/wezterm`.
-2. Point WezTerm's entry point at it — either `wezterm.lua` in this directory, or `~/.wezterm.lua` containing `return require("init")` (WezTerm auto-adds its config directory to the Lua `package.path`, so a bare `require("init")` resolves to `init.lua` here). This repo does not include that entry file since it lives outside `~/.config/wezterm/`.
+2. **No entry-point setup needed** — `wezterm.lua` in this directory is committed and is the file WezTerm looks for. It is a one-line shim (`return require("init")`) that exists because WezTerm never auto-loads `init.lua`. Do not also create `~/.wezterm.lua`; having both just makes it ambiguous which one wins.
 3. Install [Nerd Fonts](https://www.nerdfonts.com) if tab bar / icons look wrong (not currently pinned to a specific font in this config).
 4. `nvim` must be on `PATH` for `Cmd+e` (scrollback-to-nvim) to work.
 5. First launch will self-heal `colorscheme/preset.config.json` and `colorscheme/theme` with defaults (`preset = "default"`, `mode = "auto"`).
