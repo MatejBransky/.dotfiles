@@ -303,7 +303,12 @@ SSH private keys are stored in Bitwarden and are never committed or kept as ordi
 ~/.ssh/id_pub_personal  # public key only
 ```
 
-The SSH agent must be running and unlocked before Git operations that use SSH. The SSH socket is exposed through `SSH_AUTH_SOCK`; its exact path is machine-specific and is configured locally in the shell environment rather than stored as a secret in this repository.
+The SSH agent must be running and unlocked before Git operations that use SSH. The socket is a stable name under the home directory, `~/.bitwarden-ssh-agent.sock`, so it is tracked rather than kept machine-local:
+
+- `~/.zshenv` exports it as `SSH_AUTH_SOCK`, which covers interactive shells and every process that inherits the shell environment.
+- `~/.ssh/config` sets `IdentityAgent` on both hosts, which covers the processes that never see the shell — GUI apps and agent daemons (T3, editors) start from launchd's `SSH_AUTH_SOCK`, which points at the system agent and has no identities loaded.
+
+`IdentityAgent` is the one that matters for a bare repository in `$HOME`: a fetch started by a GUI process without it fails, even though the same command works in a terminal.
 
 The `core.sshCommand` setting selects the correct public-key identity for each repository scope. Bitwarden then supplies the corresponding private key through its agent.
 
@@ -418,7 +423,7 @@ Most variables are set by the shell configuration, direnv, or macOS.
 
 `GIT_DIR`, `GIT_WORK_TREE`, `NVIM_CWD_FILE` and `LAZYGIT_NEW_DIR_FILE` are short-lived internal variables used by `cfgvim` and the Neovim/LazyGit integration. They do not need to be configured manually.
 
-`SSH_AUTH_SOCK` must point to a running, unlocked Bitwarden SSH agent before using SSH remotes. The socket path is machine-specific and must not be replaced with a private key in this repository.
+`SSH_AUTH_SOCK` must point to a running, unlocked Bitwarden SSH agent before using SSH remotes. `~/.ssh/config` sets the same socket through `IdentityAgent`, so GUI and daemon processes that inherit launchd's empty `SSH_AUTH_SOCK` still authenticate. The socket carries the key material; never replace it with a private key in this repository.
 
 `OPENAI_API_KEY` is intentionally not stored in the repository. Set it only in the local shell, a password manager integration or another machine-local secret mechanism when a helper actually needs it.
 
