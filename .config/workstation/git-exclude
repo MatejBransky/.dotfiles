@@ -24,8 +24,7 @@
 .config/opencode/page.png
 .config/opencode/service.json
 !.config/raycast/
-!.config/raycast/scripts/
-!.config/raycast/scripts/**
+!.config/raycast/README.md
 !.config/wezterm/
 !.config/wezterm/**
 .config/wezterm/.claude/

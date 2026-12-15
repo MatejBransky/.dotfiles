@@ -21,10 +21,12 @@ The repository uses:
 - `~/.config/yazi/`
 - `~/.config/opencode/`
 - `~/.config/workstation/`
+- `~/.config/raycast/README.md`
 - `~/.finicky.ts`
 - `~/Applications/Brave Work Opener.applescript`
 
-Local data, secrets, `.claude` overrides, Node dependencies, screenshots and vendored Neovim `externals/` are not tracked.
+Local data, secrets, `.claude` overrides, Node dependencies, screenshots, Raycast
+extension builds and vendored Neovim `externals/` are not tracked.
 
 ## New Machine
 
