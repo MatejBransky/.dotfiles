@@ -88,16 +88,17 @@ Work and personal browsing are two separate Brave builds, not two profiles insid
 
 Two applications instead of one, because activating a browser raises all of its windows in every Space; with both profiles in stable Brave, focusing work dragged the personal window over the terminal on the other display.
 
-Finicky (`~/.finicky.ts`, cask `finicky`) is the default browser and the registered handler for `public.html`. It decides where each URL goes:
+Finicky (`~/.finicky.ts`, cask `finicky`) is the default browser and the registered handler for `public.html`. Stable Brave is the default; Brave Beta takes the exceptions that grow one app at a time:
 
 | URL opened from | Browser |
 | --- | --- |
-| work apps (Slack, Outlook, Teams, Cursor, Claude, Figma, ClickUp PWA) | work |
-| Slack channels listed in `PERSONAL_SLACK_CHANNELS` | personal |
-| terminal, CLI, local `file://` URLs (no opener) | work |
-| everything else | personal |
+| apps listed in `BETA_APP_BUNDLE_IDS` (currently WhatsApp) | personal (Beta) |
+| Slack channels listed in `BETA_SLACK_CHANNELS` | personal (Beta) |
+| everything else, including terminal/CLI URLs with no opener | work (stable Brave) |
 
-Work URLs go through `~/Applications/Brave Work Opener.app`, a small AppleScript applet that raises an existing normal Brave window before handing the URL over — Chromium opens a new window when the last active Brave window is an app-mode/PWA window. The applet source is tracked in this repository as `Applications/Brave Work Opener.applescript` (the compiled `.app` is not); the rebuild command is in its header.
+Adding an exception is a one-line edit of `BETA_APP_BUNDLE_IDS`; the bundle id is matched as a prefix, so helpers of the app are covered too.
+
+The default is addressed by bundle id (`com.brave.Browser`) with no `profile` option. Finicky implements `profile` as `open -n --args --profile-directory=…`, and `-n` makes Chromium open a new window whenever the last active Brave window is an app-mode/PWA window. A plain `open -b com.brave.Browser <url>` lands the URL in the existing normal window as a tab and leaves app-mode windows alone. Stable Brave has a single profile, so nothing needs steering. `Applications/Brave Work Opener.applescript` is the older applet that worked around the `-n` behaviour; it is no longer on the Finicky path.
 
 `~/.local/src/brave-focus.swift` toggles focus between the two builds; see its header for the commands.
 
