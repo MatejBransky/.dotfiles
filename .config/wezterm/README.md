@@ -1,11 +1,10 @@
 # wezterm config
 
-Personal [WezTerm](https://wezterm.org) config for macOS. Entry point is `wezterm.lua` in this directory, a one-line shim that does `return require("init")`.
+Personal [WezTerm](https://wezterm.org) config for macOS. Entry point is `~/.wezterm.lua` at the home directory, a one-line shim that does `return require("init")`; the config itself lives here in `~/.config/wezterm/`.
 
 ## Structure
 
-- `wezterm.lua` — entry point WezTerm itself looks for; just requires `init.lua`.
-- `init.lua` — wires everything below into one `config_builder()` config.
+- `init.lua` — wires everything below into one `config_builder()` config. This is the entry point the shim loads.
 - `keybindings.lua` — every keybinding's key/mods, in one place, by name.
 - `mappings.lua` — turns `keybindings.lua` entries into actual `config.keys` actions.
 - `ui.lua` — font size, tab bar placement, window decorations/opacity/blur.
@@ -56,10 +55,41 @@ All `Cmd`/`Ctrl`/`Alt` below is WezTerm's `SUPER`/`CTRL`/`ALT` — on macOS that
 ## Setup on a new machine
 
 1. `git clone` this repo to `~/.config/wezterm`.
-2. **No entry-point setup needed** — `wezterm.lua` in this directory is committed and is the file WezTerm looks for. It is a one-line shim (`return require("init")`) that exists because WezTerm never auto-loads `init.lua`. Do not also create `~/.wezterm.lua`; having both just makes it ambiguous which one wins.
+2. **Entry point:** `~/.wezterm.lua` is tracked in the dotfiles repo and is the file WezTerm looks for. It is a one-line shim (`return require("init")`) that exists because WezTerm never auto-loads `init.lua`. Do not also create `~/.config/wezterm/wezterm.lua` — see below.
 3. Install [Nerd Fonts](https://www.nerdfonts.com) if tab bar / icons look wrong (not currently pinned to a specific font in this config).
 4. `nvim` must be on `PATH` for `Cmd+e` (scrollback-to-nvim) to work.
 5. First launch will self-heal `colorscheme/preset.config.json` and `colorscheme/theme` with defaults (`preset = "default"`, `mode = "auto"`).
+
+## Entry point: why the shim lives in `$HOME`, not here
+
+WezTerm loads exactly one entry point, in this order: `~/.wezterm.lua` first, then
+`wezterm.lua` inside the config directory. Verified on this machine — when both
+exist, only `~/.wezterm.lua` runs. It never looks for `init.lua`.
+
+The shim therefore lives at `~/.wezterm.lua`, and the config directory must **not**
+contain a `wezterm.lua` of its own. WezTerm puts the config directory on
+`package.path` as both `?.lua` and `?/init.lua`:
+
+```text
+/Users/<user>/.config/wezterm/?.lua;/Users/<user>/.config/wezterm/?/init.lua;...
+```
+
+Every module here starts with `local wezterm = require("wezterm")`. A
+`wezterm.lua` in this directory matches that search pattern exactly, so the
+require would find the shim instead of the built-in API. It only works today
+because WezTerm pre-seeds `package.loaded["wezterm"]` with the real module before
+evaluating the config. Measured on WezTerm 20260117:
+
+- seeded: `require("wezterm")` returns the built-in table (`config_builder`,
+  `action`, `version` all present)
+- with the seed removed: `require("wezterm")` finds `wezterm.lua` and fails with
+  `attempt to index a nil value (field 'wezterm')` — a `wezterm.lua` in the config
+  dir would turn that into a require cycle instead
+
+Keeping the shim at `$HOME` removes the file that could shadow the require at all,
+so the config does not depend on that internal pre-seed. The measured cost is the
+same: `~/.wezterm.lua` does `return require("init")`, which resolves through
+`package.path` to `~/.config/wezterm/init.lua`.
 
 ## Known limitations
 

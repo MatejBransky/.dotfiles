@@ -1,0 +1,20 @@
+-- WezTerm entry point.
+--
+-- WezTerm only ever loads a file literally named `wezterm.lua` (in the config
+-- directory) or `~/.wezterm.lua`; it never looks for `init.lua` on its own.
+-- Without an entry point the whole config is silently ignored and WezTerm runs
+-- on its built-in defaults.
+--
+-- The entry point lives here rather than in the config directory on purpose.
+-- WezTerm puts the config directory on `package.path` as both `?.lua` and
+-- `?/init.lua`, so a file named `wezterm.lua` there also matches
+-- `require("wezterm")` — the same call every module in this config uses to get
+-- the built-in API. That resolves only because WezTerm pre-seeds
+-- `package.loaded["wezterm"]` before evaluating the config; if that ever
+-- changed, `require("wezterm")` would load the entry point, which requires
+-- `init`, which requires `wezterm` again. Keeping the entry point at `$HOME`
+-- leaves no `wezterm.lua` on the search path, so the collision cannot happen.
+--
+-- Do not add a `wezterm.lua` to the config directory as well: `~/.wezterm.lua`
+-- wins and the other file becomes dead code that still shadows the require.
+return require("init")

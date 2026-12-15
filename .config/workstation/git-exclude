@@ -4,6 +4,7 @@
 !.zshrc
 !.zprofile
 !.zshenv
+!.wezterm.lua
 !.gitconfig
 !.ssh/
 !.ssh/config
@@ -28,6 +29,9 @@
 !.config/wezterm/
 !.config/wezterm/**
 .config/wezterm/.claude/
+# The entry point is ~/.wezterm.lua. A wezterm.lua here would shadow
+# require("wezterm") on package.path; see .config/wezterm/README.md.
+.config/wezterm/wezterm.lua
 !.config/yazi/
 !.config/yazi/**
 !.config/workstation/

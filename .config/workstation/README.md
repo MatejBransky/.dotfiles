@@ -14,6 +14,7 @@ The repository uses:
 
 - `~/.zshrc` and `~/.zprofile`
 - `~/.gitconfig`
+- `~/.wezterm.lua`
 - `~/.config/zsh/`
 - `~/.config/nvim/`
 - `~/.config/wezterm/`
@@ -27,6 +28,11 @@ The repository uses:
 
 Local data, secrets, `.claude` overrides, Node dependencies, screenshots, Raycast
 extension builds and vendored Neovim `externals/` are not tracked.
+
+`~/.wezterm.lua` is the WezTerm entry point and must stay in `$HOME`, not in
+`~/.config/wezterm/`: a `wezterm.lua` there lands on `package.path` and shadows
+`require("wezterm")`, which every module in that config uses. See
+[`.config/wezterm/README.md`](.config/wezterm/README.md#entry-point-why-the-shim-lives-in-home-not-here).
 
 ## New Machine
 
