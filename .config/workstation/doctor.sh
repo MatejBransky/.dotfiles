@@ -117,6 +117,68 @@ check_signing() {
 check_signing 'signing work' "$HOME/Developer/work"
 check_signing 'signing personal' "$HOME/Developer/personal"
 
+# Credentials must never live in a remote URL: the URL ends up in .git/config,
+# in reflogs, in error output, and in anything that copies the repository.
+check_no_url_credentials() {
+  bad=0
+  for repo in "$HOME/.cfg" "$HOME/Developer"/*/*; do
+    [ -d "$repo" ] || continue
+    if [ -d "$repo/.git" ]; then
+      urls="$(git -C "$repo" config --get-regexp '^remote\..*\.url$' 2>/dev/null || true)"
+    elif [ -f "$repo/HEAD" ]; then
+      urls="$(git --git-dir="$repo" config --get-regexp '^remote\..*\.url$' 2>/dev/null || true)"
+    else
+      continue
+    fi
+    case "$urls" in
+      *https://*@*|*http://*@*)
+        printf 'miss %-18s credentials embedded in a remote URL\n' 'remote urls'
+        failed=1
+        bad=1
+        ;;
+    esac
+    # A token pasted into a URL also lands in the userinfo part.
+    case "$urls" in
+      *ghp_*|*gho_*|*ghu_*|*ghs_*|*github_pat_*)
+        printf 'miss %-18s GitHub token embedded in a remote URL\n' 'remote urls'
+        failed=1
+        bad=1
+        ;;
+    esac
+  done
+  if [ "$bad" -eq 0 ]; then
+    printf 'ok   %-18s no embedded credentials\n' 'remote urls'
+  fi
+}
+
+# Machine-local secrets belong in the ignored ~/.zshenv.local, never in a
+# tracked file. Catch it at commit time before it reaches a public remote.
+check_secrets_untracked() {
+  secrets="$HOME/.zshenv.local"
+  if [ ! -f "$secrets" ]; then
+    printf 'ok   %-18s no .zshenv.local\n' 'local secrets'
+    return 0
+  fi
+
+  committed="$(git --git-dir="$HOME/.cfg" --work-tree="$HOME" log --all --oneline -- ".zshenv.local" 2>/dev/null || true)"
+  if [ -n "$committed" ]; then
+    printf 'miss %-18s .zshenv.local is tracked in git history\n' 'local secrets'
+    failed=1
+  else
+    printf 'ok   %-18s .zshenv.local untracked\n' 'local secrets'
+  fi
+
+  if [ "$(stat -f '%A' "$secrets" 2>/dev/null || echo 000)" != '600' ]; then
+    printf 'miss %-18s .zshenv.local should be mode 600\n' 'local secrets'
+    failed=1
+  else
+    printf 'ok   %-18s .zshenv.local mode 600\n' 'local secrets'
+  fi
+}
+
+check_no_url_credentials
+check_secrets_untracked
+
 if [ -d "$HOME/.cfg" ]; then
   git --git-dir="$HOME/.cfg" --work-tree="$HOME" status --short
 else

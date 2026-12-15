@@ -38,6 +38,16 @@ cfg() {
   git --git-dir="$CFG_DIR" --work-tree="$HOME" "$@"
 }
 
+# `git clone --bare` creates no remote-tracking refspec, so origin/main would
+# never exist and the work tree could not report ahead/behind state.
+if [ -z "$(cfg config --get-all remote.origin.fetch)" ]; then
+  cfg config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+fi
+cfg fetch --quiet origin || true
+if cfg rev-parse --verify --quiet refs/remotes/origin/main >/dev/null 2>&1; then
+  cfg branch --set-upstream-to=origin/main main >/dev/null 2>&1 || true
+fi
+
 cfg config --local status.showUntrackedFiles no
 cfg checkout
 if [ -f "$HOME/.config/workstation/git-exclude" ]; then
