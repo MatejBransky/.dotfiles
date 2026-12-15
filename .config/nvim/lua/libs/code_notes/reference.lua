@@ -1,26 +1,233 @@
 -- Shared helpers for building references to the current file/line(s).
+--
+-- Besides plain buffers, this resolves buffers opened by diffview.nvim: its
+-- synthetic `diffview://` buffers (and its file panel) point at files that live
+-- in the working tree, so a reference created from the staged/index side of a
+-- diff still points at the file itself instead of a `.git` path.
 local M = {}
 
--- Extract the real file path from a diffview buffer URI.
--- diffview:///path/to/file turns into /path/to/file
-local function extract_diffview_path(uri)
-  local path = uri:match("^diffview://(.*)$")
-  if path then
-    return path
+local DIFFVIEW_URI = "diffview://"
+
+---@class CodeNotes.Location
+---@field path string Absolute, symlink-free path of the file.
+---@field root string|nil Repository root `path` is relative to, when known.
+---@field lines boolean Whether buffer lines are lines of `path` (false for
+---   buffers that merely point at a file, such as a diffview file panel).
+
+--- Absolute, symlink-free form of a path. Nil for values that are not usable as
+--- a path: empty strings and URI-like names (`diffview://null`).
+---@param path string?
+---@return string?
+local function normalize(path)
+  if type(path) ~= "string" or path == "" or path:find("://", 1, true) then
+    return nil
+  end
+  return vim.fs.normalize(vim.uv.fs_realpath(path) or path)
+end
+
+--- Split a path into its longest prefix that exists as a directory and the rest.
+---@param path string
+---@return string? dir
+---@return string? rest
+local function split_existing_dir(path)
+  local dir = path:match("^(.*)/[^/]*$")
+  while dir and dir ~= "" do
+    if vim.fn.isdirectory(dir) == 1 then
+      return dir, path:sub(#dir + 2)
+    end
+    dir = dir:match("^(.*)/[^/]*$")
   end
   return nil
 end
 
--- Detect if the current buffer is a diffview buffer and extract the real file path.
--- Diffview buffers show file paths after the last "/" in the buffer name.
-local function get_diffview_file()
-  local bufname = vim.fn.bufname("%")
-  if bufname:find("diffview://", 1, true) then
-    local real_path = extract_diffview_path(bufname)
-    if real_path then
-      return real_path
+--- Working tree a git dir belongs to.
+--- A linked worktree (of a bare repo or of a regular one) records the worktree
+--- it serves in its `gitdir` file, which points at `<worktree>/.git`. A plain
+--- checkout just has the git dir inside the worktree at `<root>/.git`.
+---@param git_dir string
+---@return string?
+local function git_dir_worktree(git_dir)
+  local gitdir_file = git_dir .. "/gitdir"
+  if vim.fn.filereadable(gitdir_file) == 1 then
+    local target = vim.trim(vim.fn.readfile(gitdir_file)[1] or "")
+    if target:sub(1, 1) ~= "/" then
+      -- Git stores this relative to the git dir for some worktrees.
+      target = vim.fs.normalize(git_dir .. "/" .. target)
+    end
+
+    local worktree = target:match("^(.-)/%.git$")
+    if worktree and worktree ~= "" then
+      return worktree
+    end
+    return nil
+  end
+
+  local root = git_dir:match("^(.-)/%.git$")
+  if root and root ~= "" then
+    return root
+  end
+
+  -- `<repo>/.bare/worktrees/<name>` for a bare repo, should the `gitdir` file
+  -- be unavailable.
+  local repo, name = git_dir:match("^(.-)/%.bare/worktrees/([^/]+)$")
+  if repo then
+    return repo .. "/" .. name
+  end
+
+  return nil
+end
+
+--- Whether `segment` is one of the revision contexts diffview embeds in its
+--- buffer names: a `:0:`-style stage, an abbreviated commit hash or `[custom]`.
+---@param segment string
+---@return boolean
+local function is_rev_context(segment)
+  return segment:match("^:%d+:$") ~= nil
+    or segment == "[custom]"
+    or segment:match("^%x%x%x%x%x%x%x+$") ~= nil
+end
+
+--- Resolve the working tree file behind a synthetic diffview buffer name.
+--- Diffview names them `diffview://<git dir>/<rev context>/<path>`, where the
+--- path is relative to the worktree root: the staged version of a file is
+--- `diffview:///repo/.git/:0:/src/main.lua`. Used only as a fallback, for when
+--- diffview itself cannot tell us the file (e.g. it is still loading).
+--- Its panels are `diffview:///panels/<n>/<name>` and
+--- `diffview://<git dir>/log/<tabpage>/commit_log`; those hold no file.
+---@param name string
+---@return string? path
+---@return string? root
+local function parse_diffview_uri(name)
+  local full = name:match("^diffview://(.*)$")
+  if not full or full:sub(1, 1) ~= "/" or full:find("/panels/", 1, true) then
+    return nil
+  end
+
+  local git_dir, rest = split_existing_dir(full)
+  if not git_dir then
+    return nil
+  end
+
+  if rest:match("^log/%d+/[^/]+$") then
+    return nil
+  end
+
+  local context, path = rest:match("^([^/]+)/(.+)$")
+  if context and is_rev_context(context) then
+    rest = path
+  end
+
+  local root = git_dir_worktree(git_dir)
+  if not root then
+    return nil
+  end
+
+  return normalize(root .. "/" .. rest), normalize(root)
+end
+
+--- Adapter repository root of a diffview file/entry.
+---@param object table?
+---@return string?
+local function adapter_root(object)
+  local ctx = object and object.adapter and object.adapter.ctx
+  return ctx and ctx.toplevel or nil
+end
+
+--- Diffview view whose layout or file panel shows a buffer.
+---@param bufnr integer
+---@return table? view
+---@return table? file diffview.vcs.File shown by the buffer
+---@return boolean panel Whether the buffer is the view's file panel.
+local function diffview_view(bufnr)
+  local ok, lib = pcall(require, "diffview.lib")
+  if not ok or type(lib.views) ~= "table" then
+    return nil
+  end
+
+  for _, view in ipairs(lib.views) do
+    local layout = view.cur_layout
+    for _, file in ipairs(layout and layout:files() or {}) do
+      if file.bufnr == bufnr then
+        return view, file, false
+      end
+    end
+
+    local panel = view.panel
+    if panel and panel.bufid == bufnr then
+      return view, nil, true
     end
   end
+
+  return nil
+end
+
+--- File entry selected in the panel of a diffview view (directories are not
+--- file entries).
+---@param view table
+---@return table? entry
+local function panel_entry(view)
+  local entry = view:infer_cur_file()
+  if type(entry) ~= "table" or type(entry.collapsed) == "boolean" or not entry.absolute_path then
+    return nil
+  end
+  return entry
+end
+
+--- Location of the file a diffview buffer points at.
+---@param bufnr integer
+---@return CodeNotes.Location?
+local function diffview_location(bufnr)
+  local view, file, panel = diffview_view(bufnr)
+
+  if view and panel then
+    local entry = panel_entry(view)
+    local path = entry and normalize(entry.absolute_path)
+    if path then
+      -- Panel lines are entries, not lines of the file.
+      return { path = path, root = normalize(adapter_root(entry)), lines = false }
+    end
+  elseif view and file then
+    -- A nulled pane (the missing side of an added or deleted file) shows no
+    -- content, so its cursor lines are not lines of the file. `absolute_path`
+    -- is still the path of the file, except for the shared null buffer, which
+    -- falls back to the diff entry that is on display.
+    local path = normalize(file.absolute_path)
+    local source = file
+
+    if not path then
+      source = view.cur_entry or file
+      path = normalize(source.absolute_path)
+    end
+
+    if path then
+      return { path = path, root = normalize(adapter_root(source)), lines = not file.nulled }
+    end
+  end
+
+  -- Diffview may still be loading, or no longer track this buffer at all.
+  local path, root = parse_diffview_uri(vim.api.nvim_buf_get_name(bufnr))
+  if path then
+    return { path = path, root = root, lines = true }
+  end
+
+  return nil
+end
+
+--- Location the current buffer shows, nil when it has no file behind it
+--- (diffview panels without a file selected, help buffers, terminals, ...).
+---@return CodeNotes.Location?
+local function current_location()
+  local bufnr = vim.api.nvim_get_current_buf()
+
+  if vim.api.nvim_buf_get_name(bufnr):find(DIFFVIEW_URI, 1, true) then
+    return diffview_location(bufnr)
+  end
+
+  local path = normalize(vim.fn.expand("%:p"))
+  if path then
+    return { path = path, lines = true }
+  end
+
   return nil
 end
 
@@ -111,47 +318,72 @@ local function make_relative(file_path, base_path)
   return file_path
 end
 
--- Relative path of the current file, preferring the git work tree root
--- and falling back to the path relative to cwd when outside a repo.
--- Handles diffview buffers specially.
+--- Relative path of the file the current buffer shows, preferring the git work
+--- tree root and falling back to the path relative to cwd when outside a repo.
+--- Nil when the current buffer has no file behind it.
+---@return string?
 function M.relative_path()
-  local file_path
+  local location = current_location()
+  if not location then
+    return nil
+  end
 
-  -- Handle diffview buffers: extract the real file path from the URI
-  local diffview_path = get_diffview_file()
-  if diffview_path then
-    file_path = diffview_path
-  else
-    file_path = vim.fn.expand("%:p")
+  if location.root then
+    return make_relative(location.path, location.root)
   end
 
   -- Try to find git root (may also return a pre-computed relative path for bare worktrees)
-  local git_root, pre_computed_relative = find_git_root(file_path)
+  local git_root, pre_computed_relative = find_git_root(location.path)
   if pre_computed_relative then
     -- For bare worktree paths, we already have the relative path
     return pre_computed_relative
   end
 
   if git_root then
-    return make_relative(file_path, git_root)
+    -- `location.path` is symlink-free, so the root must be too for the prefix
+    -- match to line up.
+    return make_relative(location.path, normalize(git_root) or git_root)
   end
 
   -- Fallback: make relative to cwd
-  return make_relative(file_path, vim.fn.getcwd())
+  return make_relative(location.path, normalize(vim.fn.getcwd()) or vim.fn.getcwd())
 end
 
--- Format a reference for the current file and a line/range.
+--- Format a reference for the current file and a line/range. `from` is nil for
+--- locations without meaningful lines (e.g. a file selected in a diffview
+--- panel). Nil when the current buffer has no file behind it.
+---@param from integer?
+---@param to integer?
+---@return string?
 function M.format(from, to)
   local path = M.relative_path()
+  if not path then
+    return nil
+  end
+  if not from then
+    return path
+  end
   if to and to > from then
     return string.format("%s#L%d-L%d", path, from, to)
   end
   return string.format("%s#L%d", path, from)
 end
 
--- Current cursor line or, in visual mode, the selected range. Leaves visual
--- mode after capturing the range so callers can safely move the cursor/window.
+--- Current cursor line or, in visual mode, the selected range. Leaves visual
+--- mode after capturing the range so callers can safely move the cursor/window.
+--- Nil when the current buffer does not show the referenced file itself.
+---@return integer? from
+---@return integer? to
 function M.line_range()
+  local location = current_location()
+  if not location or not location.lines then
+    if vim.fn.mode():match("[vV\22]") then
+      -- Leave visual mode so a following action starts from a clean state.
+      vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
+    end
+    return nil
+  end
+
   -- mode() still reports visual here because a Lua function rhs runs like
   -- <Cmd> and does not leave the current mode.
   if vim.fn.mode():match("[vV\22]") then
@@ -169,8 +401,10 @@ function M.line_range()
   return line, line
 end
 
--- Reference string for the current cursor line or, in visual mode, the
--- selected range: "path#L10" or "path#L45-L67".
+--- Reference string for the current cursor line or, in visual mode, the
+--- selected range: "path#L10" or "path#L45-L67". Nil when the current buffer
+--- has no file behind it.
+---@return string?
 function M.line_ref()
   local from, to = M.line_range()
   return M.format(from, to)

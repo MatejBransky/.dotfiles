@@ -493,7 +493,15 @@ function M.add()
   if in_notes_buffer() then
     return
   end
-  append_entry(reference.line_ref()) -- computed while still on the source window
+
+  -- Computed while still on the source window, so a diffview buffer resolves
+  -- to the file it displays.
+  local ref = reference.line_ref()
+  if not ref then
+    vim.notify("No file in the current buffer", vim.log.levels.WARN)
+    return
+  end
+  append_entry(ref)
 end
 
 --- Add a note for the whole current file (no line reference).
@@ -501,7 +509,13 @@ function M.add_file()
   if in_notes_buffer() then
     return
   end
-  append_entry(reference.relative_path())
+
+  local path = reference.relative_path()
+  if not path then
+    vim.notify("No file in the current buffer", vim.log.levels.WARN)
+    return
+  end
+  append_entry(path)
 end
 
 --- Add the current line/selection as a code snippet.
@@ -510,20 +524,15 @@ function M.add_snippet()
     return
   end
 
-  local ft = vim.bo.filetype
-  local from, to
-  -- mode() still reports visual here (Lua function rhs runs like <Cmd>).
-  if vim.fn.mode():match("[vV\22]") then
-    from, to = vim.fn.line("v"), vim.fn.line(".")
-    if from > to then
-      from, to = to, from
-    end
-    -- "x" flag leaves visual mode synchronously so the later startinsert sticks.
-    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
-  else
-    from, to = vim.fn.line("."), vim.fn.line(".")
+  local from, to = reference.line_range()
+  if not from then
+    vim.notify("No file lines in the current buffer", vim.log.levels.WARN)
+    return
   end
 
+  -- `ft` is read before anything moves the cursor: buffer lines are what the
+  -- snippet copies.
+  local ft = vim.bo.filetype
   local lines = vim.api.nvim_buf_get_lines(0, from - 1, to, false)
   local ref = M.config.snippet_include_ref and reference.format(from, to) or nil
   append_snippet(lines, ft, ref)

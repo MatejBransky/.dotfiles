@@ -104,3 +104,6 @@ Keymaps (if configured): `<LocalLeader>tn` runs nearest test.
 |-----------|----------|
 | `test_parse_ref.lua` | `parse_ref`: backtick, markdown link, bare ref, whole file, inline, ranges, no ref |
 | `test_format_ref.lua` | `format_ref` presets, `{cursor}` marker, config assignment |
+| `test_reference.lua` | `relative_path`, `line_ref`, `format`; diffview buffers (index/commit panes, added/deleted files, file panel, bare and linked worktrees) |
+| `test_preview_selection.lua` | range preview extmark lifecycle |
+| `test_storage.lua` | per-project persistence, unsaved-change tracking, buffer options |

@@ -110,7 +110,12 @@ return {
       local reference = require("libs.code_notes.reference")
 
       vim.keymap.set(keybindings.references.copyFilepath.mode, keybindings.references.copyFilepath.shortcut, function()
-        vim.fn.setreg("*", reference.relative_path())
+        local path = reference.relative_path()
+        if not path then
+          vim.notify("No file in the current buffer", vim.log.levels.WARN)
+          return
+        end
+        vim.fn.setreg("*", path)
       end, { desc = keybindings.references.copyFilepath.desc, silent = true })
 
       vim.keymap.set(keybindings.references.copyBufferName.mode, keybindings.references.copyBufferName.shortcut, function()
@@ -124,6 +129,10 @@ return {
 
       vim.keymap.set(keybindings.references.copyLineRef.mode, keybindings.references.copyLineRef.shortcut, function()
         local ref = reference.line_ref()
+        if not ref then
+          vim.notify("No file lines in the current buffer", vim.log.levels.WARN)
+          return
+        end
         vim.fn.setreg("*", ref)
         vim.notify("Copied: " .. ref, vim.log.levels.INFO)
       end, { desc = keybindings.references.copyLineRef.desc, silent = true })
@@ -147,6 +156,10 @@ return {
         keybindings.references.copyLineLink.shortcut,
         function()
           local from, to = reference.line_range()
+          if not from then
+            vim.notify("No file lines in the current buffer", vim.log.levels.WARN)
+            return
+          end
           if from == to then
             vim.cmd(from .. "GBrowse!")
           else

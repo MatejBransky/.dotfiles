@@ -22,6 +22,19 @@ References can appear inline in text, wrapped in backticks, or as markdown links
 
 References are resolved relative to the git root (or cwd if not in a repo).
 
+### References from diffview.nvim
+
+References also work while a [diffview.nvim](https://github.com/sindrets/diffview.nvim) view is focused. Diffview opens synthetic buffers for the sides of a diff (`diffview:///repo/.git/:0:/src/main.lua` for the staged version, abbreviated commit hashes for committed ones), and its file panel is a buffer of entries rather than of file content. Both are resolved to the file in the working tree, so a note taken from the index side of a diff still reads `src/main.lua#L12`:
+
+| Buffer | Reference |
+|--------|-----------|
+| Any side of a diff (index, commit, worktree) | `src/main.lua#L12` — the file itself |
+| Pane with no content (added/deleted file) | `src/main.lua` — no line, that side has no content |
+| File panel (list view) | `src/main.lua` — the entry under the cursor |
+| File panel directory node | nothing ("no file in the current buffer") |
+
+Jumping to such a reference (`<CR>`) opens the file in the working tree, which is what you want to edit — not the read-only diff side.
+
 ## Commands
 
 | Command | Description |
