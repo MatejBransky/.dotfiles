@@ -4,6 +4,8 @@
 # Notes:
 # - The OpenCode CLI is installed by its own installer into ~/.opencode/bin,
 #   not by Homebrew. The desktop client is the `opencode-desktop` cask below.
+#   Both must be OpenCode 2: the installer's default resolves `opencode-ai`,
+#   which is frozen at v1 and cannot read the v2 database. See README.
 # - Node is managed by fnm, so Homebrew `node` is not pinned here; it is pulled
 #   in as a dependency where needed.
 

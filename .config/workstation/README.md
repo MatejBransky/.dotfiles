@@ -36,27 +36,52 @@ local tool's plugins. Run `npm install` in `~/.config/opencode` when you change
 `package.json`; the resulting lockfile stays local.
 
 The tracked `package.json` is what actually declares those imports, so it stays.
-Two of its four entries are not imported anywhere (`@opencode-ai/plugin`,
-`@types/bun`), and `@opencode/plugin` resolves without `node_modules` on this
-machine — 17 load attempts of `direnv.ts`, zero `Cannot find package` errors for it
-— so nothing needs to be installed for that one. `opencode-pty` is different: it is
-a real package that must exist in `~/.config/opencode/node_modules`. Neither plugin
-loads on this machine right now, and the failures predate the lockfile being
-untracked (earliest entries 2026-12-14):
+`@opencode-ai/plugin` is a peer of `opencode-pty` — its compiled output imports
+from it, so it has to stay declared — while `@types/bun` is only for editor types.
+`opencode-pty` has to be physically installed in `~/.config/opencode/node_modules`;
+before `npm install` ran there, the plugin failed with
+`Cannot find package 'opencode-pty'`.
+
+### Two CLIs, one database
+
+OpenCode 1 and OpenCode 2 share the same config, cache, state and **database**
+paths, but they are separate products living on separate npm names:
+
+| Product | npm package | Installed by |
+| --- | --- | --- |
+| OpenCode 1 | `opencode-ai` | `curl https://opencode.ai/install`, `pnpm add -g` |
+| OpenCode 2 | `@opencode/cli` | the desktop app, or the same installer pinned to a v2 tag |
+
+`opencode-ai` is frozen at 1.19.6 and the installer picks it by default (`latest`
+on that name is still v1), so a plain install gets **OpenCode 1**. The desktop app
+(`opencode-desktop` cask) bundles OpenCode 2 and runs it as `serve --service`
+against the shared database, and OpenCode 2 migrated the schema: sessions live in
+`session_v2` now, and there is no `session` table at all.
+
+That combination breaks v1's CLI outright:
 
 ```text
-WARN failed to load plugin target=.../plugins/opencode-pty.ts
-  cause="Cannot find package 'opencode-pty' imported from .../plugins/opencode-pty.ts"
-
-WARN failed to load plugin plugin.id=workstation.direnv
-  cause="Unable to load workstation profile for <dir> (exit 127)"
+$ opencode run "..."
+Error: Unexpected error
+Database is not empty and has no session table
 ```
 
-The `direnv.ts` import resolves and the plugin registers; it fails inside `setup`
-when it shells out, and `exit 127` means the `direnv` binary was not found on the
-`PATH` that process received. `npm install` there fixes the pty plugin; whether it
-helps `direnv.ts` depends on the `PATH` `opencode` is started with. Neither failure
-stops `opencode` from starting.
+So the rule is: **the CLI and the desktop app must be the same major version.**
+`~/.zshrc` puts `~/.opencode/bin` on PATH for exactly this reason; the installer
+writes the standalone binary there. If that directory is missing or empty, PATH
+falls through to any other `opencode` on the box — which on this machine was a
+pnpm-global `opencode-ai@1.19.6` — and `opencode run` breaks again.
+
+Current state: `~/.opencode/bin/opencode` is a standalone OpenCode 2 binary
+installed with `opencode upgrade <version> --method curl`, and no v1 package
+remains. `doctor.sh` checks both — the major version and the absence of a v1
+package — so this cannot silently regress.
+
+The v2 CLI rewrote nothing on its own during this investigation. While a v1 CLI
+was running in `~/.config/opencode`, the plugin dependencies appeared in
+`node_modules` and `@opencode-ai/plugin` in `package.json` moved from `1.14.40` to
+`1.19.6`. The bump was reverted with `cfg checkout`; the installed `node_modules`
+stayed, and that is what lets both plugins load now.
 
 `~/.wezterm.lua` is the WezTerm entry point and must stay in `$HOME`, not in
 `~/.config/wezterm/`: a `wezterm.lua` there lands on `package.path` and shadows

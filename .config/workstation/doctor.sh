@@ -35,6 +35,44 @@ for command_name in zsh nvim lazygit yazi rg fd fzf jq zoxide opencode node pnpm
   check_command "$command_name"
 done
 
+# OpenCode 2 replaced the storage schema: the session table is `session_v2` now,
+# and the old v1 CLI cannot read it — `opencode run` stops with
+# "Database is not empty and has no session table". `~/.zshenv` does not set
+# PATH, so ~/.opencode/bin comes from ~/.zshrc only; when that directory is
+# missing, PATH falls through to whatever other `opencode` exists, which here was
+# a pnpm-global v1.
+check_opencode() {
+  if ! command -v opencode >/dev/null 2>&1; then
+    return 0
+  fi
+
+  version="$(opencode --version 2>/dev/null || true)"
+  case "$version" in
+    *[Vv]2.* | 2.*)
+      printf 'ok   %-18s %s\n' 'opencode version' "$version"
+      ;;
+    *)
+      printf 'miss %-18s got %s, want OpenCode 2\n' \
+        'opencode version' "${version:-<none>}"
+      failed=1
+      ;;
+  esac
+
+  # A v1 `opencode-ai` is not used today, but it is what PATH falls back to the
+  # moment ~/.opencode/bin is missing — and it cannot open the v2 database.
+  if [ -d "$HOME/Library/pnpm/global" ]; then
+    v1="$(find "$HOME/Library/pnpm/global" -maxdepth 4 -type d -name opencode-ai 2>/dev/null | head -n 1)"
+    if [ -n "$v1" ]; then
+      printf 'miss %-18s v1 package present: %s\n' 'opencode v1' "$v1"
+      failed=1
+    else
+      printf 'ok   %-18s no v1 package installed\n' 'opencode v1'
+    fi
+  fi
+}
+
+check_opencode
+
 # Git identity routing and SSH key material.
 check_path 'ssh config' "$HOME/.ssh/config"
 check_path 'allowed signers' "$HOME/.ssh/allowed_signers"
