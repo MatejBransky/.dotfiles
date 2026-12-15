@@ -44,5 +44,3 @@
 !.config/zsh/
 !.config/zsh/**
 !.finicky.ts
-!Applications/
-!Applications/Brave Work Opener.applescript

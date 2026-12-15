@@ -24,7 +24,6 @@ The repository uses:
 - `~/.config/workstation/`
 - `~/.config/raycast/README.md`
 - `~/.finicky.ts`
-- `~/Applications/Brave Work Opener.applescript`
 
 Local data, secrets, `.claude` overrides, Node dependencies, screenshots, Raycast
 extension builds and vendored Neovim `externals/` are not tracked.
@@ -113,7 +112,7 @@ Finicky (`~/.finicky.ts`, cask `finicky`) is the default browser and the registe
 
 Adding an exception is a one-line edit of `BETA_APP_BUNDLE_IDS`; the bundle id is matched as a prefix, so helpers of the app are covered too.
 
-The default is addressed by bundle id (`com.brave.Browser`) with no `profile` option. Finicky implements `profile` as `open -n --args --profile-directory=…`, and `-n` makes Chromium open a new window whenever the last active Brave window is an app-mode/PWA window. A plain `open -b com.brave.Browser <url>` lands the URL in the existing normal window as a tab and leaves app-mode windows alone. Stable Brave has a single profile, so nothing needs steering. `Applications/Brave Work Opener.applescript` is the older applet that worked around the `-n` behaviour; it is no longer on the Finicky path.
+The default is addressed by bundle id (`com.brave.Browser`) with no `profile` option. Finicky implements `profile` as `open -n --args --profile-directory=…`, and `-n` makes Chromium open a new window whenever the last active Brave window is an app-mode/PWA window. A plain `open -b com.brave.Browser <url>` lands the URL in the existing normal window as a tab and leaves app-mode windows alone. Stable Brave has a single profile, so nothing needs steering. An AppleScript applet, `Brave Work Opener.app`, existed to work around that `-n` behaviour by raising an existing normal window first; it is gone, because the applet only ever routed work URLs and stable Brave has a single profile now.
 
 Browser switching is app-level only: work is stable Brave, personal is Brave
 Beta, and clicking a link never moves focus between them. There is no hotkey
