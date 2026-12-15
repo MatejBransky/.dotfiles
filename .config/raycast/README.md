@@ -52,12 +52,12 @@ switching Brave builds through the `brave-focus` helper:
 - `brave-work.sh` — `@raycast.title Brave Work`, called `brave-focus work`
 - `brave-personal.sh` — `@raycast.title Brave Personal`, called `brave-focus personal`
 
-Both were removed in `6668e02` when the helper was reworked. The helper's daemon
-was last active on 2026-11-24 (`~/Library/Caches/brave-focus/log` ends with an
-idle timeout), the binary is no longer in `~/.local/bin`, and nothing has called
-it since those scripts went away; its Swift source is still tracked at
-`.local/src/brave-focus.swift`. Browser routing is now Finicky's job
-(`~/.finicky.ts`), so there is no hotkey-driven window toggle to restore.
+Both were removed in `6668e02` when the helper was reworked. The helper itself is
+gone from the dotfiles repo as well: its daemon was last active on 2026-11-24
+(`~/Library/Caches/brave-focus/log` ends with an idle timeout), the binary is no
+longer in `~/.local/bin`, and nothing references it. Browser routing is now
+Finicky's job (`~/.finicky.ts`), so there is no hotkey-driven window toggle to
+restore.
 
 ## What a fresh machine needs
 

@@ -108,7 +108,11 @@ Adding an exception is a one-line edit of `BETA_APP_BUNDLE_IDS`; the bundle id i
 
 The default is addressed by bundle id (`com.brave.Browser`) with no `profile` option. Finicky implements `profile` as `open -n --args --profile-directory=…`, and `-n` makes Chromium open a new window whenever the last active Brave window is an app-mode/PWA window. A plain `open -b com.brave.Browser <url>` lands the URL in the existing normal window as a tab and leaves app-mode windows alone. Stable Brave has a single profile, so nothing needs steering. `Applications/Brave Work Opener.applescript` is the older applet that worked around the `-n` behaviour; it is no longer on the Finicky path.
 
-`~/.local/src/brave-focus.swift` toggles focus between the two builds; see its header for the commands.
+Browser switching is app-level only: work is stable Brave, personal is Brave
+Beta, and clicking a link never moves focus between them. There is no hotkey
+helper for toggling a Brave window — the former `~/.local/src/brave-focus.swift`
+was removed as obsolete once the two builds lived in separate apps and the
+app-mode/PWA window problem stopped mattering for link routing.
 
 ## Adding Configuration
 
