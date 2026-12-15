@@ -1,8 +1,12 @@
 # Tests
 
-Tests for `libs/code_notes/ref_parser.lua` using [mini.test](https://github.com/nvim-mini/mini.test).
+Tests for the `libs/` modules using [mini.test](https://github.com/nvim-mini/mini.test).
 
 Documentation: https://nvim-mini.org/mini.nvim/TESTING
+
+`mini.test` is picked up from `deps/` when checked out there, otherwise from
+the installed `mini.test` or `mini.nvim` plugin, so a plain LazyVim setup needs
+no extra preparation.
 
 ## Running tests
 
@@ -12,15 +16,21 @@ Documentation: https://nvim-mini.org/mini.nvim/TESTING
 # All tests
 nvim --headless -u NONE -l scripts/minitest.lua
 
-# Specific file
-TEST_FILE=tests/test_parse_ref.lua nvim --headless -u NONE -l scripts/minitest.lua
+# One file (path relative to this config dir)
+TEST_FILE=tests/code_notes/test_parse_ref.lua nvim --headless -u NONE -l scripts/minitest.lua
 
-# Filter by name (Lua pattern)
+# Every file whose path matches a Lua pattern
+TEST_FILE=code_notes nvim --headless -u NONE -l scripts/minitest.lua
+
+# Filter cases by name (Lua pattern, matched against "group | case")
 TEST_FILTER="backtick" nvim --headless -u NONE -l scripts/minitest.lua
 
-# Skip tests matching a pattern
+# Skip cases matching a pattern
 TEST_FILTER_OUT="no ref" nvim --headless -u NONE -l scripts/minitest.lua
 ```
+
+The runner exits non-zero when a case fails (or when `TEST_FILE` selects
+nothing), so it can gate a commit or a CI step.
 
 Recommended shell alias (add to `~/.zshrc`):
 
@@ -40,7 +50,7 @@ Open a test file (`tests/test_*.lua`) and run:
 :lua MiniTest.run_at_location()
 ```
 
-Both commands require the current buffer to be a test file. They won't work from a regular source file.
+Both commands require the current buffer to be a test file. They won't work from a regular source file. Results appear in a split buffer; press `q` or `<Esc>` to close it.
 
 Or use keymaps (add to your config):
 
@@ -84,26 +94,18 @@ T["skipped"] = function()
 end
 ```
 
-### Interactive usage
-
-Inside Neovim with mini.test loaded:
-
-```vim
-" Run nearest test at cursor
-:lua MiniTest.run_at_location()
-
-" Run current file
-:lua MiniTest.run_file()
-```
-
-Keymaps (if configured): `<LocalLeader>tn` runs nearest test.
-
 ## Test coverage
+
+The suite covers every module under `lua/libs`:
 
 | Test file | Coverage |
 |-----------|----------|
-| `test_parse_ref.lua` | `parse_ref`: backtick, markdown link, bare ref, whole file, inline, ranges, no ref |
-| `test_format_ref.lua` | `format_ref` presets, `{cursor}` marker, config assignment |
-| `test_reference.lua` | `relative_path`, `line_ref`, `format`; diffview buffers (index/commit panes, added/deleted files, file panel, bare and linked worktrees) |
-| `test_preview_selection.lua` | range preview extmark lifecycle |
-| `test_storage.lua` | per-project persistence, unsaved-change tracking, buffer options |
+| `code_notes/test_parse_ref.lua` | `parse_ref`: backtick, markdown link, bare ref, whole file, inline, ranges, no ref |
+| `code_notes/test_format_ref.lua` | `format_ref` presets, `{cursor}` marker, config assignment |
+| `code_notes/test_reference.lua` | `relative_path`, `line_ref`, `format`; diffview buffers (index/commit panes, added/deleted files, file panel, bare and linked worktrees) |
+| `code_notes/test_preview_selection.lua` | range preview extmark lifecycle |
+| `code_notes/test_storage.lua` | per-project persistence, unsaved-change tracking, buffer options |
+| `branch_grep/test_branch_grep.lua` | branch and working-tree paths for the branch grep picker |
+| `import_graph/test_import_graph.lua` | import graph extraction and queries |
+| `worktree_switcher/test_switcher.lua` | worktree cwd synchronization configuration and API |
+
