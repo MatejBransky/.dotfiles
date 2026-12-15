@@ -1,0 +1,148 @@
+{
+  "favorites": [
+    {
+      "provider": "opencode",
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    {
+      "provider": "cursor",
+      "model": "deepseek-v41-flash-1017"
+    },
+    {
+      "provider": "cursor",
+      "model": "gemini-4-neon"
+    },
+    {
+      "provider": "claudeAgent",
+      "model": "claude-haiku-5-5"
+    },
+    {
+      "provider": "claudeAgent",
+      "model": "claude-fable-5-2"
+    },
+    {
+      "provider": "claudeAgent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "projectScriptOverrides": {
+    "378fda0b-8c27-46e2-9d3a-4e49f6bab4e4": [
+      {
+        "id": "setup-worktree",
+        "name": "Setup worktree",
+        "command": "bash \"$T3CODE_PROJECT_ROOT/.t3/setup-worktree.sh\"",
+        "icon": "configure",
+        "runOnWorktreeCreate": true,
+        "async": false
+      },
+      {
+        "id": "dev-servers",
+        "name": "Dev servers",
+        "command": "bash \"$T3CODE_PROJECT_ROOT/.t3/dev-servers.sh\"",
+        "icon": "play",
+        "runOnWorktreeCreate": false,
+        "previewUrl": "http://localhost:3000/dashboard/745",
+        "autoOpenPreview": true
+      },
+      {
+        "id": "dev-servers-attach",
+        "name": "Dev servers (attach)",
+        "command": "dekit attach",
+        "icon": "debug",
+        "runOnWorktreeCreate": false
+      },
+      {
+        "id": "dev-servers-stop",
+        "name": "Dev servers (stop)",
+        "command": "dekit down",
+        "icon": "configure",
+        "runOnWorktreeCreate": false
+      },
+      {
+        "id": "dev-servers-status",
+        "name": "Dev servers (status)",
+        "command": "dekit ls",
+        "icon": "test",
+        "runOnWorktreeCreate": false
+      }
+    ]
+  },
+  "defaultModelSelection": {
+    "instanceId": "cursor",
+    "model": "deepseek-v41-flash-1017"
+  },
+  "fallbackModelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-haiku-5-5"
+  },
+  "projectSettingsOverrides": {
+    "378fda0b-8c27-46e2-9d3a-4e49f6bab4e4": {
+      "defaultProjectScripts": [
+        {
+          "id": "setup-worktree",
+          "name": "Setup worktree",
+          "command": "bash \"$T3CODE_PROJECT_ROOT/.t3/setup-worktree.sh\"",
+          "icon": "configure",
+          "runOnWorktreeCreate": true,
+          "async": false
+        },
+        {
+          "id": "dev-servers",
+          "name": "Dev servers",
+          "command": "bash \"$T3CODE_PROJECT_ROOT/.t3/dev-servers.sh\"",
+          "icon": "play",
+          "runOnWorktreeCreate": false,
+          "previewUrl": "http://localhost:3000/dashboard/745",
+          "autoOpenPreview": true
+        },
+        {
+          "id": "dev-servers-attach",
+          "name": "Dev servers (attach)",
+          "command": "dekit attach",
+          "icon": "debug",
+          "runOnWorktreeCreate": false
+        },
+        {
+          "id": "dev-servers-stop",
+          "name": "Dev servers (stop)",
+          "command": "dekit down",
+          "icon": "configure",
+          "runOnWorktreeCreate": false
+        },
+        {
+          "id": "dev-servers-status",
+          "name": "Dev servers (status)",
+          "command": "dekit ls",
+          "icon": "test",
+          "runOnWorktreeCreate": false
+        }
+      ],
+      "branchNamingMode": "semantic"
+    }
+  },
+  "projectSettingsFolded": true,
+  "providerDisplayNamesMigrated": true,
+  "githubStarPromptDismissed": true,
+  "idleCompaction": "onReturn",
+  "environmentName": "Momence MacBook Pro",
+  "providerInstances": {
+    "cursor": {
+      "driver": "cursor",
+      "enabled": true,
+      "usageAccess": "allowed"
+    },
+    "opencode": {
+      "driver": "opencode",
+      "enabled": true,
+      "usageAccess": "allowed"
+    },
+    "codex": {
+      "driver": "codex",
+      "enabled": false
+    },
+    "claudeAgent": {
+      "driver": "claudeAgent",
+      "usageAccess": "allowed"
+    }
+  }
+}

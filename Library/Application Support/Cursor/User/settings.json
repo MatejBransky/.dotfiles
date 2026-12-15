@@ -1,0 +1,14 @@
+{
+    "accessibility.signals.chatRequestSent": {
+        "sound": "off"
+    },
+    "accessibility.signals.chatResponseReceived": { "sound": "off" },
+    "window.autoDetectColorScheme": true,
+    "cursor.composer.queueMessageDefaultBehavior": "steer",
+    "editor.accessibilitySupport": "on",
+    "cursor.composer.shouldChimeAfterChatFinishes": false,
+    "accessibility.signalOptions.volume": 0,
+    "accessibility.signals.progress": {
+        "sound": "off"
+    }
+}

@@ -12,6 +12,13 @@
 !.ssh/id_pub_personal
 !.ssh/allowed_signers
 !.config/
+# Cursor CLI config. Read by Cursor's own CLI and by @cursor/sdk (the runtime
+# behind T3 Code's `cursor`/Grok Build provider). Holds tool permissions and the
+# `attribution` flags that decide whether agents add co-author trailers, so it
+# must be versioned or it silently drifts back to the defaults. No secrets: API
+# keys come from the keyring or the environment, never from this file.
+!.config/cursor/
+!.config/cursor/cli-config.json
 !.config/gh/
 !.config/gh/hosts.yml
 !.config/lazygit/
@@ -44,6 +51,26 @@
 !.config/zsh/
 !.config/zsh/**
 !.finicky.ts
+
+# T3 Code application settings: model favourites, provider enablement, per-project
+# run scripts, and window/UI preferences. No secrets — API keys live in
+# ~/.t3/userdata/secrets/ as binaries. The rest of ~/.t3 (worktrees, caches,
+# logs, sessions, the SQLite state, usage caches) stays local.
+!.t3/
+!.t3/userdata/
+!.t3/userdata/settings.json
+!.t3/userdata/client-settings.json
+!.t3/userdata/keybindings.json
+
+# Cursor desktop user settings. The GUI writes these; the `attribution` toggles
+# live in its global SQLite state instead, so they are documented in the README
+# rather than tracked. Caches, History and workspaceStorage stay local.
+!Library/
+!Library/Application Support/
+!Library/Application Support/Cursor/
+!Library/Application Support/Cursor/User/
+!Library/Application Support/Cursor/User/settings.json
+!Library/Application Support/Cursor/User/keybindings.json
 
 # Global agent skills. Losing these is unrecoverable when they are untracked:
 # nothing else keeps a copy, and Claude's own `~/.claude/skills` is managed by

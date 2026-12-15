@@ -21,8 +21,11 @@ The repository uses:
 - `~/.config/lazygit/`
 - `~/.config/yazi/`
 - `~/.config/opencode/`
+- `~/.config/cursor/cli-config.json`
 - `~/.config/workstation/`
 - `~/.config/raycast/README.md`
+- `~/.t3/userdata/` (three settings files, see [Agent Tooling Configs](#agent-tooling-configs))
+- `~/Library/Application Support/Cursor/User/` (settings and keybindings)
 - `~/.finicky.ts`
 
 Local data, secrets, `.claude` overrides, Node dependencies, screenshots, Raycast
@@ -393,6 +396,40 @@ github.com:
 The active account is work. The per-directory profiles override it through `GH_TOKEN`, and `~/.zshenv` sets the same work token as the fallback for processes that never reach an interactive shell.
 
 `GH_TOKEN` takes precedence over the active account, so the token in the environment always decides which account `gh` and `git` use over HTTPS.
+
+## Agent Tooling Configs
+
+Several agents run on this machine and each keeps settings in a different place. The tracked subset is the part that changes behaviour rather than machine state, and none of it holds credentials: API keys come from the keyring or the environment, and everything sensitive lands either in `~/.t3/userdata/secrets/` or in a signed, remotely-managed file.
+
+| Agent | Tracked | Untracked |
+|---|---|---|
+| Cursor CLI / `@cursor/sdk` | `~/.config/cursor/cli-config.json` | `statsig-cache.json` |
+| Cursor desktop | `User/settings.json`, `User/keybindings.json` | the SQLite state, `History/`, `workspaceStorage/`, caches |
+| T3 Code | `~/.t3/userdata/settings.json`, `client-settings.json`, `keybindings.json` | `secrets/`, `statev2.sqlite`, `logs/`, `worktrees/`, caches, connection catalog |
+| OpenCode | everything under `~/.config/opencode/` | `service.json`, `page.png`, lockfile, `node_modules/` |
+| Claude Code | nothing user-level | `~/.claude/`, `~/.claude.json`, `~/.claude-personal/` |
+
+### Why `~/.config/cursor/cli-config.json`
+
+This file is the one setting that decides whether agent-authored commits carry a `Co-authored-by` trailer. It is read by Cursor's own CLI and by `@cursor/sdk`, which is the runtime behind T3 Code's `cursor`/Grok Build provider. The SDK resolves it as `CURSOR_CONFIG_DIR`, else `$XDG_CONFIG_HOME/cursor/cli-config.json`, else `~/.cursor/cli-config.json`; with `XDG_CONFIG_HOME` set by `path.zsh`, the effective path is `~/.config/cursor/cli-config.json`.
+
+The desktop app's own "commit attribution" toggles are a separate store: they live in `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` under `cursor/attributeCommitsToAgent`, and no agent runtime reads them. Turning the toggle off in the GUI therefore does not stop T3 sessions from attributing commits. `attributeCommitsToAgent` and `attributePRsToAgent` in this file are the flags that actually apply, and tracking the file is what keeps them from silently reverting to the `true` defaults when the CLI first writes it.
+
+### Why Claude Code and OpenCode add nothing
+
+Claude Code keeps no user-level settings file here — there is no `~/.claude/settings.json`, `CLAUDE.md` or `agents/`. Its `~/.claude/skills/` is managed by its own sync and must not be tracked. The global skills that are worth keeping live in `~/.agents/skills/`, which is tracked instead.
+
+OpenCode's configuration is already tracked in full under `~/.config/opencode/`.
+
+### T3 Code settings
+
+`~/.t3/userdata/settings.json` holds the favourites, the default and fallback model selections, the enabled provider instances and the per-project run scripts; `client-settings.json` holds UI and behaviour preferences; `keybindings.json` holds the 96 overrides. All three are plain JSON with no credentials.
+
+Machine-specific pieces deliberately stay local: `statev2.sqlite` (threads, messages), `logs/`, `worktrees/`, the usage caches, `server-runtime.json`, `environment-id`, and `connection-catalog.json`, which is an encrypted credential blob. The `secrets/` directory holds binary keys.
+
+`settings.json` does embed a project UUID (`378fda0b-…`) for the Momence monorepo so its run scripts restore with it. That UUID is only meaningful on machines that have the project open; on a fresh machine T3 assigns a new one and the scripts need re-entering.
+
+`desktop-settings.json` is not tracked because it is only the window bounds.
 
 ## Directory Profiles
 
