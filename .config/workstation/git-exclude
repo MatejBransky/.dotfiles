@@ -44,3 +44,9 @@
 !.config/zsh/
 !.config/zsh/**
 !.finicky.ts
+
+# Global agent skills. Losing these is unrecoverable when they are untracked:
+# nothing else keeps a copy, and Claude's own `~/.claude/skills` is managed by
+# its sync and must not be tracked here.
+!.agents/
+!.agents/**
