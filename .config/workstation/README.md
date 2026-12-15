@@ -29,6 +29,13 @@ The repository uses:
 Local data, secrets, `.claude` overrides, Node dependencies, screenshots, Raycast
 extension builds and vendored Neovim `externals/` are not tracked.
 
+`~/.config/opencode/package-lock.json` is deliberately untracked. It pins 289
+transitive packages for the two plugin files in `plugins/`, and while it was
+tracked it made GitHub's dependency graph report an npm ecosystem for this
+repository — which turned Dependabot into 35 alerts about the dependencies of a
+local tool's plugins. Run `npm install` in `~/.config/opencode` when you change
+`package.json`; the resulting lockfile stays local.
+
 `~/.wezterm.lua` is the WezTerm entry point and must stay in `$HOME`, not in
 `~/.config/wezterm/`: a `wezterm.lua` there lands on `package.path` and shadows
 `require("wezterm")`, which every module in that config uses. See

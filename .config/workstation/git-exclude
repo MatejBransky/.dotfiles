@@ -24,6 +24,11 @@
 !.config/opencode/**
 .config/opencode/page.png
 .config/opencode/service.json
+# `npm install` output: the lockfile pins 289 transitive packages for the two
+# local plugin files in plugins/. It was the only reason GitHub's dependency graph
+# had an npm ecosystem here, which turned Dependabot into 35 alerts about the
+# dependencies of a local tool's plugins. Keep it local.
+.config/opencode/package-lock.json
 !.config/raycast/
 !.config/raycast/README.md
 !.config/wezterm/
