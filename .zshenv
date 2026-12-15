@@ -20,3 +20,15 @@ if [ -z "${GH_TOKEN:-}" ] && [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/n
 fi
 
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+# Color capability of TUIs (lazygit, neovim, ...).
+# Non-terminal launchers (IDE tasks, agent and tool shells, sandboxed scripts)
+# export NO_COLOR=1 and TERM=dumb. Terminal emulators such as WezTerm inherit
+# those values and forward them to every pane, which silently strips all colour
+# from TUIs -- lazygit then renders entirely with default fg, bold and reverse.
+# Inside a real terminal we are not a dumb pipe, so drop the leaked values.
+if [ -n "${TERM_PROGRAM:-}" ]; then
+  [ "${TERM:-}" = "dumb" ] && export TERM=xterm-256color
+  [ -n "${NO_COLOR+x}" ] && unset NO_COLOR
+  [ -z "${COLORTERM:-}" ] && export COLORTERM=truecolor
+fi
