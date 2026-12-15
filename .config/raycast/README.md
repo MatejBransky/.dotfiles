@@ -8,14 +8,17 @@ files change on every launch, and the plist holds a live auth token and
 machine-local window geometry.
 
 Raycast's own Settings → Advanced → Export writes a `.rayconfig` file, but it is
-an opaque binary blob (the two copies once kept in `.config/raycast/bak/` were
-~2 MB and not a zip, gzip, tar or plist). Tracking it would mean committing a
-token-bearing binary that no reviewer can read.
+an opaque binary blob — the two copies once kept in `.config/raycast/bak/` were
+~2 MB and were not a zip, gzip, tar or plist. Whatever it contains, no reviewer
+can read a diff of it, so re-running an export on every settings tweak would push
+an unreadable binary into history and tell you nothing about what changed.
 
 So this directory tracks the **inventory** instead: which extensions are
 installed and where they come from, so a fresh machine can be rebuilt by hand in
-a few minutes. Hotkeys, aliases and per-command preferences are not recoverable
-from disk and must be re-created manually — the list below is the checklist.
+a few minutes. The one setting that is readable on disk is the global hotkey
+(`raycastGlobalHotkey = Command-49` in the plist); extension hotkeys, aliases and
+per-command preferences live only inside the encrypted databases and in the
+opaque export, so the list below is the manual checklist for those.
 
 ## Installed extensions
 
@@ -63,9 +66,11 @@ restore.
 
 1. Install the casks from `~/.config/workstation/Brewfile` (`raycast`,
    `finicky`).
-2. Re-enable the global hotkey (⌘Space) and import nothing — the export format
-   is opaque.
+2. Re-enable the global hotkey (⌘Space).
 3. Re-install the extensions from the table above.
 4. Grant folder permissions again: Desktop, Documents, Downloads, cloud storage
    and removable volumes are all in the plist.
-5. Re-create hotkeys and aliases by hand; they are not on disk in readable form.
+5. For hotkeys, aliases and per-command preferences use Raycast's own
+   Settings → Advanced → Export/Import, taken from the old machine *before* it
+   goes away. That is the only complete carrier for them; this repository holds
+   the extension inventory and nothing that could restore them.
