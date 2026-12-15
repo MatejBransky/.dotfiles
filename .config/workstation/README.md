@@ -35,6 +35,29 @@ repository — which turned Dependabot into 35 alerts about the dependencies of 
 local tool's plugins. Run `npm install` in `~/.config/opencode` when you change
 `package.json`; the resulting lockfile stays local.
 
+The tracked `package.json` is what actually declares those imports, so it stays.
+Two of its four entries are not imported anywhere (`@opencode-ai/plugin`,
+`@types/bun`), and `@opencode/plugin` resolves without `node_modules` on this
+machine — 17 load attempts of `direnv.ts`, zero `Cannot find package` errors for it
+— so nothing needs to be installed for that one. `opencode-pty` is different: it is
+a real package that must exist in `~/.config/opencode/node_modules`. Neither plugin
+loads on this machine right now, and the failures predate the lockfile being
+untracked (earliest entries 2026-12-14):
+
+```text
+WARN failed to load plugin target=.../plugins/opencode-pty.ts
+  cause="Cannot find package 'opencode-pty' imported from .../plugins/opencode-pty.ts"
+
+WARN failed to load plugin plugin.id=workstation.direnv
+  cause="Unable to load workstation profile for <dir> (exit 127)"
+```
+
+The `direnv.ts` import resolves and the plugin registers; it fails inside `setup`
+when it shells out, and `exit 127` means the `direnv` binary was not found on the
+`PATH` that process received. `npm install` there fixes the pty plugin; whether it
+helps `direnv.ts` depends on the `PATH` `opencode` is started with. Neither failure
+stops `opencode` from starting.
+
 `~/.wezterm.lua` is the WezTerm entry point and must stay in `$HOME`, not in
 `~/.config/wezterm/`: a `wezterm.lua` there lands on `package.path` and shadows
 `require("wezterm")`, which every module in that config uses. See
