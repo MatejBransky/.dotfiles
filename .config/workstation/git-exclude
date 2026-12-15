@@ -3,8 +3,16 @@
 !README.md
 !.zshrc
 !.zprofile
+!.zshenv
 !.gitconfig
+!.ssh/
+!.ssh/config
+!.ssh/id_pub_work
+!.ssh/id_pub_personal
+!.ssh/allowed_signers
 !.config/
+!.config/gh/
+!.config/gh/hosts.yml
 !.config/lazygit/
 !.config/lazygit/**
 !.config/nvim/

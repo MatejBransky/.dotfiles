@@ -2,16 +2,23 @@
 	format = ssh
 [commit]
 	gpgsign = false
+
 [core]
 	editor = nvim
+
+# Identity routing.
+#
+# Git applies these in order, and a later match overrides an earlier one, so the
+# broad work default comes first and the personal rules narrow it. Anything
+# outside ~/Developer/personal (scratch repos in /tmp, T3 worktrees under
+# ~/.t3/worktrees, ...) therefore falls back to the work identity.
 [includeIf "gitdir:**/"]
-    path = ~/Developer/work/.gitconfig
-[includeIf "gitdir:~/Developer/work/"]
-    path = ~/Developer/work/.gitconfig
+	path = ~/Developer/work/.gitconfig
 [includeIf "gitdir:~/Developer/personal/"]
-    path = ~/Developer/personal/.gitconfig
+	path = ~/Developer/personal/.gitconfig
 [includeIf "gitdir:~/.cfg"]
-    path = ~/Developer/personal/.gitconfig
+	path = ~/Developer/personal/.gitconfig
+
 [alias]
   st = "status -s -b"
   c = "commit"
@@ -28,7 +35,7 @@
 
   # --graph:
   #     Draw a text-based graphical representation of the commit history on
-  #     the left hand side of the output.
+  #     the left hand side of the graph.
   # --decorate:
   #     Print out the ref names of any commits that are shown. Defaults to
   #     short optionm such that the name prefixes refs/heads/, refs/tags/ and
@@ -43,7 +50,7 @@
 [gpg "ssh"]
 	allowedSignersFile = /Users/matejbransky/.ssh/allowed_signers
 [rerere]
-  enabled = true
+	enabled = true
 [rebase]
 	updateRefs = true
 [credential "https://github.com"]

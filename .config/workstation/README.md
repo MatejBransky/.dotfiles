@@ -190,16 +190,18 @@ Neovim plugins have their own lockfile at `~/.config/nvim/lazy-lock.json`, which
 
 ## Git Identity and SSH
 
-The global `~/.gitconfig` uses `includeIf` to keep work and personal identities separate. Git selects an included config based on the path of the repository's Git directory:
+The global `~/.gitconfig` uses `includeIf` to keep work and personal identities separate. Git selects an included config based on the path of the repository's Git directory. Git applies the matching includes in the order they appear, and a later one wins, so the broad work rule comes first as the fallback and the personal rules narrow it:
 
 ```ini
-[includeIf "gitdir:~/Developer/work/"]
+[includeIf "gitdir:**/"]
     path = ~/Developer/work/.gitconfig
 [includeIf "gitdir:~/Developer/personal/"]
     path = ~/Developer/personal/.gitconfig
 [includeIf "gitdir:~/.cfg"]
     path = ~/Developer/personal/.gitconfig
 ```
+
+Anything that is not under `~/Developer/personal/`, including scratch repositories in `$TMPDIR` and T3 worktrees under `~/.t3/worktrees`, therefore gets the work identity.
 
 The expected layout is:
 
@@ -208,8 +210,10 @@ The expected layout is:
 ~/Developer/work/.gitconfig
 ~/Developer/personal/.gitconfig
 ~/.cfg
+~/.ssh/config
 ~/.ssh/id_pub_work
 ~/.ssh/id_pub_personal
+~/.ssh/allowed_signers
 ```
 
 The global config contains shared Git behavior and routing rules:
@@ -220,7 +224,7 @@ The global config contains shared Git behavior and routing rules:
 [core]
     editor = nvim
 
-[includeIf "gitdir:~/Developer/work/"]
+[includeIf "gitdir:**/"]
     path = ~/Developer/work/.gitconfig
 [includeIf "gitdir:~/Developer/personal/"]
     path = ~/Developer/personal/.gitconfig
@@ -234,23 +238,49 @@ The work and personal files contain identity-specific settings:
 # ~/Developer/work/.gitconfig
 [user]
     name = Matej Bransky
-    email = work@example.com
+    email = matej.bransky@momence.com
     signingkey = ssh-ed25519 WORK_PUBLIC_KEY
 [core]
-    sshCommand = "ssh -i ~/.ssh/id_pub_work"
+    sshCommand = "ssh -i ~/.ssh/id_pub_work -o IdentitiesOnly=yes"
+[commit]
+    gpgsign = true
 ```
 
 ```ini
 # ~/Developer/personal/.gitconfig
 [user]
     name = Matej Bransky
-    email = personal@example.com
+    email = matej.bransky@gmail.com
     signingkey = ssh-ed25519 PERSONAL_PUBLIC_KEY
 [core]
-    sshCommand = "ssh -i ~/.ssh/id_pub_personal"
+    sshCommand = "ssh -i ~/.ssh/id_pub_personal -o IdentitiesOnly=yes"
+[commit]
+    gpgsign = true
 ```
 
 The dotfiles repository is personal, so `~/.cfg` loads `~/Developer/personal/.gitconfig` and uses the personal name, email, SSH signing key and SSH command. The `gitdir:~/.cfg` rule intentionally has no trailing slash because `~/.cfg` is the bare Git directory itself.
+
+## SSH Config
+
+`~/.ssh/config` maps host aliases to the matching key, which is what makes the work fork remote work:
+
+```sshconfig
+Host github.com
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/id_pub_personal
+  IdentitiesOnly yes
+
+Host github.com-momence
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/id_pub_work
+  IdentitiesOnly yes
+```
+
+Work remotes use the alias, for example `git@github.com-momence:Ribbon-Experiences/momence-monorepo.git`. Plain `git@github.com:...` always resolves to the personal key, so a work repository that still uses the plain host relies on the `core.sshCommand` fallback above. Without `~/.ssh/config` the alias cannot be resolved at all and every fetch fails with `Could not resolve hostname github.com-momence`.
+
+`IdentitiesOnly yes` keeps OpenSSH from offering every key the agent holds, which is what makes a failed authentication report the missing key instead of silently trying the other account.
 
 ## Bitwarden SSH Agent
 
@@ -265,27 +295,82 @@ The SSH agent must be running and unlocked before Git operations that use SSH. T
 
 The `core.sshCommand` setting selects the correct public-key identity for each repository scope. Bitwarden then supplies the corresponding private key through its agent.
 
+### Commit Signing
+
+Both profiles set `commit.gpgsign = true` and sign with the agent key. `~/.gitconfig` points `gpg.ssh.allowedSignersFile` at `~/.ssh/allowed_signers`, which lists both public keys against the email that owns them:
+
+```text
+matej.bransky@momence.com ssh-ed25519 WORK_PUBLIC_KEY ...
+matej.bransky@gmail.com   ssh-ed25519 PERSONAL_PUBLIC_KEY ...
+```
+
+The principal must equal the committer's `user.email`, otherwise `git log --show-signature` prints `No principal matched` even though the signature itself is valid. That file is only needed for local verification; GitHub verifies against the keys registered on the account.
+
+## gh CLI
+
+`gh` resolves its accounts from the keyring, but it only looks there for the hostnames listed in `~/.config/gh/hosts.yml`. A machine restored from this repository that is missing that file reports `You are not logged into any GitHub hosts` even though the keyring still holds both tokens, and `gh auth token --user ...` fails, which in turn breaks the `.envrc` profiles. The tracked file is therefore minimal and holds no secrets:
+
+```yaml
+github.com:
+    git_protocol: https
+    users:
+        MatejBransky:
+        MatejBransky-Momence:
+    user: MatejBransky-Momence
+```
+
+The active account is work. The per-directory profiles override it through `GH_TOKEN`, and `~/.zshenv` sets the same work token as the fallback for processes that never reach an interactive shell.
+
+`GH_TOKEN` takes precedence over the active account, so the token in the environment always decides which account `gh` and `git` use over HTTPS.
+
 ## Directory Profiles
 
-Direnv is installed through `Brewfile` and loaded at the end of `~/.config/zsh/zshrc`. The machine-local profile files are intentionally outside Git:
+Direnv is installed through `Brewfile` and loaded at the end of `~/.config/zsh/zshrc`. The profile files are intentionally outside Git, like the rest of the per-machine state under `~/Developer`, because direnv authorizes each of them per machine anyway:
 
 ```text
 ~/.envrc                         # default work profile
 ~/Developer/personal/.envrc      # personal override
 ```
 
-The work profile is sourced before the direnv hook and reapplied when direnv unloads the last `.envrc`, so directories outside any `.envrc` ancestry (for example `/tmp`) still use work. Entering `~/Developer/personal` loads the personal override; leaving it restores work.
-
-Both profiles obtain the GitHub token from the existing `gh` keyring login and export it as both `GH_TOKEN` and `GITHUB_TOKEN`. No token is stored in `.envrc`. Review and authorize each local file after creating it:
+The work profile is sourced before the direnv hook and reapplied when direnv unloads the last `.envrc`, so directories outside any `.envrc` ancestry (for example `/tmp`) still use work. Entering `~/Developer/personal` loads the personal override; leaving it restores work. Create the files from the snippets below and authorize each on every machine:
 
 ```bash
 direnv allow ~/.envrc
 direnv allow ~/Developer/personal/.envrc
 ```
 
+Both profiles obtain the GitHub token from the existing `gh` keyring login and export it as both `GH_TOKEN` and `GITHUB_TOKEN`. No token is stored in `.envrc`, so the file never holds a secret and the token cannot go stale; `watch_file` on `~/.config/gh/hosts.yml` reloads the profile when the account list changes. If the keyring has no token for the profile's account, the file prints a hint instead of aborting the shell.
+
+The work profile, `~/.envrc`:
+
+```bash
+export WORKSTATION_PROFILE=work
+export GH_HOST=github.com
+
+if command -v watch_file >/dev/null 2>&1; then
+  watch_file "$HOME/.config/gh/hosts.yml"
+fi
+
+_gh_token="$(gh auth token --user MatejBransky-Momence 2>/dev/null)" || _gh_token=
+if [ -n "$_gh_token" ]; then
+  export GH_TOKEN="$_gh_token" GITHUB_TOKEN="$_gh_token"
+else
+  echo "envrc: no gh keyring token for MatejBransky-Momence; run 'gh auth login'" >&2
+fi
+unset _gh_token
+
+unset CLAUDE_CONFIG_DIR
+```
+
+The personal override, `~/Developer/personal/.envrc`, is the same with `WORKSTATION_PROFILE=personal`, `MatejBransky` as the account, and `export CLAUDE_CONFIG_DIR="$HOME/.claude-personal"` instead of the `unset`.
+
 The personal profile also selects `~/.claude-personal`. Work leaves `CLAUDE_CONFIG_DIR` unset so Claude uses its normal `~/.claude` and `~/.claude.json` layout. Cursor currently remains work-only: `CURSOR_CONFIG_DIR` separates settings but not browser authentication, so a future personal Cursor account needs its own `CURSOR_API_KEY`.
 
 Git keeps identity, signing and SSH routing in the existing `includeIf` files. A broad work fallback appears before the specific personal rules, so scratch repositories default to work without duplicating `GIT_AUTHOR_*` variables in direnv.
+
+`~/.zshenv` is tracked and holds no secrets. It exports `SSH_AUTH_SOCK` and reads the work GitHub token from the `gh` keyring for processes that start outside an interactive shell, where the direnv hook never runs — GUI applications, agent daemons, and the T3 worktree provisioning that fetches the base branch. It sources `~/.zshenv.local`, which is ignored by Git and holds the machine-local values: `BWS_ACCESS_TOKEN`, `MOMENCE_PROD_DB_PASS` and `HOME_ASSISTANT_WEBHOOK_ID`.
+
+A work token written directly into `~/.zshenv` is the wrong place for it: the file is read before the shell and before direnv, so it becomes the baseline every profile has to override, and a hardcoded token goes stale the moment it is rotated. Reading the token from the keyring removes both problems.
 
 OpenCode is personal-only. New worktrees are created under each canonical checkout's `.git/opencode-worktrees`, and the `workstation.direnv` V2 plugin loads the nearest profile for shell commands and MCP servers. For older linked worktrees outside the personal tree, the plugin resolves the canonical worktree before falling back to the home-level work profile.
 
@@ -299,10 +384,13 @@ Most variables are set by the shell configuration, direnv, or macOS.
 |---|---:|---|---|
 | `HOME` | Yes | User home directory used by all dotfiles paths | macOS |
 | `PATH` | Yes | Finds Homebrew and the installed tools | macOS, Homebrew and shell setup |
-| `SSH_AUTH_SOCK` | For SSH | Points Git/OpenSSH to the Bitwarden SSH agent socket | Local machine setup |
-| `GH_TOKEN`, `GITHUB_TOKEN` | For GitHub API access | Selected personal/work GitHub token | Local `.envrc`, read from `gh` keyring |
-| `WORKSTATION_PROFILE` | Recommended | Explicit `work` or `personal` profile marker | Local `.envrc` |
-| `CLAUDE_CONFIG_DIR` | Personal Claude only | Uses `~/.claude-personal`; unset for work | Local `.envrc` |
+| `SSH_AUTH_SOCK` | For SSH | Points Git/OpenSSH to the Bitwarden SSH agent socket | `~/.zshenv` |
+| `GH_TOKEN`, `GITHUB_TOKEN` | For GitHub API access | Selected personal/work GitHub token | `.envrc` profiles and `~/.zshenv`, read from the `gh` keyring |
+| `WORKSTATION_PROFILE` | Recommended | Explicit `work` or `personal` profile marker | `.envrc` profiles |
+| `CLAUDE_CONFIG_DIR` | Personal Claude only | Uses `~/.claude-personal`; unset for work | `.envrc` profiles |
+| `BWS_ACCESS_TOKEN` | Bitwarden Secrets Manager | Authenticates `bws` | `~/.zshenv.local`, never Git |
+| `MOMENCE_PROD_DB_PASS` | Work DB helpers | Read-only production database credential | `~/.zshenv.local`, never Git |
+| `HOME_ASSISTANT_WEBHOOK_ID` | Home automation | Webhook used by local helpers | `~/.zshenv.local`, never Git |
 | `CURSOR_CONFIG_DIR` | Recommended | Cursor settings directory; not an authentication boundary | Local `.envrc` |
 | `DEV_DB_HOST`, `DEV_DB_PORT`, `DEV_DB_USER`, `DEV_DB_NAME` | Work DB helpers | Local PostgreSQL connection settings | Work `.envrc` |
 | `MOMENCE_USER_EMAIL`, `MOMENCE_USER_PASSWORD` | Work integrations only | Momence test credentials; removed in personal mode | Work shell environment, never Git |
@@ -335,6 +423,12 @@ printf '%s\n' "${CLAUDE_CONFIG_DIR-unset}" "$CURSOR_CONFIG_DIR"
 cfg config --get user.name
 cfg config --get user.email
 cfg config --get core.sshCommand
+```
+
+`doctor.sh` checks the same ground automatically, including the resolved identity and a verified commit signature in each profile:
+
+```bash
+sh "$HOME/.config/workstation/doctor.sh"
 ```
 
 ## Security

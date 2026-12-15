@@ -13,6 +13,15 @@ check_command() {
   fi
 }
 
+check_path() {
+  if [ -e "$2" ]; then
+    printf 'ok   %-18s %s\n' "$1" "$2"
+  else
+    printf 'miss %-18s %s\n' "$1" "$2"
+    failed=1
+  fi
+}
+
 if command -v brew >/dev/null 2>&1; then
   brew bundle check --file="$BREWFILE" --no-upgrade >/dev/null 2>&1 \
     && printf '%s\n' 'ok   Brewfile dependencies' \
@@ -22,9 +31,91 @@ else
   failed=1
 fi
 
-for command_name in zsh nvim lazygit yazi rg fd fzf jq zoxide opencode node pnpm python3; do
+for command_name in zsh nvim lazygit yazi rg fd fzf jq zoxide opencode node pnpm python3 gh direnv; do
   check_command "$command_name"
 done
+
+# Git identity routing and SSH key material.
+check_path 'ssh config' "$HOME/.ssh/config"
+check_path 'allowed signers' "$HOME/.ssh/allowed_signers"
+check_path 'work public key' "$HOME/.ssh/id_pub_work"
+check_path 'personal public key' "$HOME/.ssh/id_pub_personal"
+check_path 'work gitconfig' "$HOME/Developer/work/.gitconfig"
+check_path 'personal gitconfig' "$HOME/Developer/personal/.gitconfig"
+check_path 'gh hosts.yml' "$HOME/.config/gh/hosts.yml"
+check_path 'work .envrc' "$HOME/.envrc"
+check_path 'personal .envrc' "$HOME/Developer/personal/.envrc"
+
+# gh must see the keyring accounts, which it only does when hosts.yml exists.
+if command -v gh >/dev/null 2>&1; then
+  accounts="$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth status 2>&1 || true)"
+  case "$accounts" in
+    *MatejBransky-Momence*) printf '%s\n' 'ok   gh keyring work account' ;;
+    *) printf '%s\n' 'miss gh keyring work account'; failed=1 ;;
+  esac
+  case "$accounts" in
+    *MatejBransky\ \(keyring\)*|*"account MatejBransky "*) printf '%s\n' 'ok   gh keyring personal account' ;;
+    *) printf '%s\n' 'miss gh keyring personal account'; failed=1 ;;
+  esac
+fi
+
+# The agent must hold both keys; the public-key files alone cannot sign.
+if command -v ssh-add >/dev/null 2>&1; then
+  agent_keys="$(ssh-add -l 2>&1 || true)"
+  case "$agent_keys" in
+    *personal*) printf '%s\n' 'ok   agent personal key' ;;
+    *) printf '%s\n' 'miss agent personal key'; failed=1 ;;
+  esac
+  case "$agent_keys" in
+    *Momence*) printf '%s\n' 'ok   agent work key' ;;
+    *) printf '%s\n' 'miss agent work key'; failed=1 ;;
+  esac
+fi
+
+# Resolve the identity the way a real repository would.
+check_git_identity() {
+  label=$1
+  directory=$2
+  wanted=$3
+  scratch="$(mktemp -d "$directory/.doctor.XXXXXX")"
+  git -C "$scratch" init -q .
+  actual="$(git -C "$scratch" config --get user.email || true)"
+  rm -rf "$scratch"
+  if [ "$actual" = "$wanted" ]; then
+    printf 'ok   %-18s %s\n' "$label" "$actual"
+  else
+    printf 'miss %-18s got %s, want %s\n' "$label" "${actual:-<none>}" "$wanted"
+    failed=1
+  fi
+}
+
+check_git_identity 'git work' "$HOME/Developer/work" 'matej.bransky@momence.com'
+check_git_identity 'git personal' "$HOME/Developer/personal" 'matej.bransky@gmail.com'
+check_git_identity 'git fallback' "${TMPDIR:-/tmp}" 'matej.bransky@momence.com'
+
+# A commit signature must verify against allowed_signers.
+check_signing() {
+  label=$1
+  directory=$2
+  scratch="$(mktemp -d "$directory/.doctor.XXXXXX")"
+  git -C "$scratch" init -q .
+  printf 'x\n' >"$scratch/file"
+  git -C "$scratch" add file
+  if git -C "$scratch" commit -q -m doctor 2>/dev/null; then
+    output="$(git -C "$scratch" log --show-signature -1 2>&1)"
+    case "$output" in
+      *'Good "git" signature'*) printf 'ok   %-18s verified\n' "$label" ;;
+      *) printf 'miss %-18s signature did not verify\n' "$label"; failed=1 ;;
+    esac
+  else
+    printf 'miss %-18s commit failed\n' "$label"
+    failed=1
+  fi
+  rm -rf "$scratch"
+}
+
+check_signing 'signing work' "$HOME/Developer/work"
+check_signing 'signing personal' "$HOME/Developer/personal"
 
 if [ -d "$HOME/.cfg" ]; then
   git --git-dir="$HOME/.cfg" --work-tree="$HOME" status --short
